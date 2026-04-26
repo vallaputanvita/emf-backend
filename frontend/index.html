@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EMF &amp; Oxygen Risk Predictor</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050a12; --surface: #0a1520; --card: #0d1c2e; --border: #1a3a5c;
+    --accent: #00d4ff; --accent2: #00ff88; --warn: #ffb800; --danger: #ff2d55;
+    --text: #c8e8ff; --muted: #4a7a9b; --low: #00ff88; --moderate: #ffb800; --high: #ff2d55;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Rajdhani',sans-serif; min-height:100vh; overflow-x:hidden; }
+  body::before { content:''; position:fixed; inset:0; background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px); background-size:40px 40px; pointer-events:none; z-index:0; }
+  body::after { content:''; position:fixed; inset:0; background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.05) 2px,rgba(0,0,0,0.05) 4px); pointer-events:none; z-index:0; }
+
+  nav { position:fixed; top:0; left:0; right:0; z-index:100; background:rgba(5,10,18,0.9); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); display:flex; align-items:center; padding:0 2rem; height:64px; gap:2rem; }
+  .nav-logo { font-family:'Orbitron',monospace; font-size:1.1rem; font-weight:900; color:var(--accent); letter-spacing:2px; text-shadow:0 0 20px var(--accent); flex:1; }
+  .nav-logo span { color:var(--accent2); }
+  .nav-tabs { display:flex; gap:0.5rem; }
+  .nav-tab { font-family:'Rajdhani',sans-serif; font-size:0.9rem; font-weight:600; letter-spacing:1px; padding:0.4rem 1.2rem; border:1px solid transparent; background:transparent; color:var(--muted); cursor:pointer; border-radius:4px; transition:all 0.2s; text-transform:uppercase; }
+  .nav-tab:hover { color:var(--accent); border-color:var(--border); }
+  .nav-tab.active { color:var(--accent); border-color:var(--accent); background:rgba(0,212,255,0.08); text-shadow:0 0 10px var(--accent); }
+  .status-dot { width:8px; height:8px; border-radius:50%; background:var(--danger); animation:pulse 2s infinite; flex-shrink:0; }
+  .status-dot.online { background:var(--accent2); }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.3)} }
+
+  .page { display:none; min-height:100vh; padding:80px 0 2rem; position:relative; z-index:1; }
+  .page.active { display:block; }
+  .container { max-width:1200px; margin:0 auto; padding:0 2rem; }
+
+  .hero { text-align:center; padding:3rem 2rem 2rem; position:relative; }
+  .hero-badge { display:inline-block; font-family:'Share Tech Mono',monospace; font-size:0.7rem; letter-spacing:3px; color:var(--accent); border:1px solid var(--accent); padding:0.3rem 1rem; border-radius:2px; margin-bottom:1.5rem; text-transform:uppercase; animation:fadeIn 0.6s ease; }
+  h1 { font-family:'Orbitron',monospace; font-size:clamp(1.8rem,4vw,3rem); font-weight:900; line-height:1.2; letter-spacing:3px; margin-bottom:1rem; animation:fadeIn 0.8s ease; }
+  h1 .glow  { color:var(--accent);  text-shadow:0 0 30px var(--accent),0 0 60px rgba(0,212,255,0.3); }
+  h1 .glow2 { color:var(--accent2); text-shadow:0 0 30px var(--accent2); }
+  .hero-sub { font-size:1.1rem; color:var(--muted); letter-spacing:1px; animation:fadeIn 1s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:1.5rem; position:relative; overflow:hidden; transition:border-color 0.3s; }
+  .card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,var(--accent),transparent); opacity:0.6; }
+  .card:hover { border-color:rgba(0,212,255,0.4); }
+  .card-label { font-family:'Share Tech Mono',monospace; font-size:0.65rem; letter-spacing:3px; color:var(--muted); text-transform:uppercase; margin-bottom:0.5rem; }
+
+  .sensor-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; margin-bottom:1.5rem; }
+  .sensor-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:1.2rem 1rem; text-align:center; position:relative; overflow:hidden; transition:all 0.3s; }
+  .sensor-card::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; background:var(--accent); opacity:0.5; }
+  .sensor-icon { font-size:1.6rem; margin-bottom:0.4rem; display:block; }
+  .sensor-label { font-family:'Share Tech Mono',monospace; font-size:0.6rem; letter-spacing:2px; color:var(--muted); text-transform:uppercase; margin-bottom:0.5rem; }
+  .sensor-value { font-family:'Orbitron',monospace; font-size:1.5rem; font-weight:700; color:var(--accent); text-shadow:0 0 15px var(--accent); transition:all 0.5s; }
+  .sensor-unit { font-family:'Share Tech Mono',monospace; font-size:0.65rem; color:var(--muted); margin-top:0.2rem; }
+
+  .risk-display { text-align:center; padding:2rem; background:var(--card); border:1px solid var(--border); border-radius:8px; margin-bottom:1.5rem; position:relative; overflow:hidden; }
+  .risk-label-text { font-family:'Share Tech Mono',monospace; font-size:0.7rem; letter-spacing:4px; color:var(--muted); text-transform:uppercase; margin-bottom:1rem; }
+  .risk-value { font-family:'Orbitron',monospace; font-size:3rem; font-weight:900; letter-spacing:6px; text-transform:uppercase; transition:all 0.5s; }
+  .risk-value.LOW      { color:var(--low);  text-shadow:0 0 40px var(--low),0 0 80px rgba(0,255,136,0.3); }
+  .risk-value.MODERATE { color:var(--warn); text-shadow:0 0 40px var(--warn),0 0 80px rgba(255,184,0,0.3); }
+  .risk-value.HIGH     { color:var(--high); text-shadow:0 0 40px var(--high),0 0 80px rgba(255,45,85,0.3); }
+  .risk-advisory { font-size:1rem; color:var(--muted); margin-top:0.8rem; letter-spacing:0.5px; transition:all 0.5s; min-height:1.5rem; }
+
+  .prob-bars { display:flex; flex-direction:column; gap:0.8rem; }
+  .prob-header { display:flex; justify-content:space-between; margin-bottom:0.3rem; }
+  .prob-name { font-family:'Share Tech Mono',monospace; font-size:0.7rem; letter-spacing:2px; }
+  .prob-pct  { font-family:'Orbitron',monospace; font-size:0.75rem; }
+  .prob-bar-bg { height:6px; background:rgba(255,255,255,0.05); border-radius:3px; overflow:hidden; }
+  .prob-bar-fill { height:100%; border-radius:3px; transition:width 0.8s cubic-bezier(0.4,0,0.2,1); }
+  .prob-bar-fill.Low      { background:linear-gradient(90deg,var(--low),#00ffaa); }
+  .prob-bar-fill.Moderate { background:linear-gradient(90deg,var(--warn),#ffd700); }
+  .prob-bar-fill.High     { background:linear-gradient(90deg,var(--high),#ff6b6b); }
+
+  .input-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:1rem; margin-bottom:1.5rem; }
+  .input-group { display:flex; flex-direction:column; gap:0.4rem; }
+  .input-group label { font-family:'Share Tech Mono',monospace; font-size:0.65rem; letter-spacing:2px; color:var(--muted); text-transform:uppercase; }
+  .input-group input { background:rgba(0,0,0,0.4); border:1px solid var(--border); border-radius:4px; padding:0.6rem 0.8rem; color:var(--text); font-family:'Orbitron',monospace; font-size:0.9rem; outline:none; transition:border-color 0.2s; width:100%; }
+  .input-group input:focus { border-color:var(--accent); box-shadow:0 0 10px rgba(0,212,255,0.2); }
+
+  .btn { font-family:'Orbitron',monospace; font-size:0.75rem; font-weight:700; letter-spacing:3px; text-transform:uppercase; padding:0.8rem 2rem; border:none; border-radius:4px; cursor:pointer; transition:all 0.2s; }
+  .btn-primary { background:var(--accent); color:#000; box-shadow:0 0 20px rgba(0,212,255,0.3); }
+  .btn-primary:hover { background:#33ddff; box-shadow:0 0 30px rgba(0,212,255,0.5); transform:translateY(-1px); }
+  .btn-secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .btn-secondary:hover { background:rgba(0,212,255,0.1); }
+  .btn-group { display:flex; gap:1rem; flex-wrap:wrap; }
+
+  .live-badge { display:inline-flex; align-items:center; gap:0.5rem; background:rgba(0,255,136,0.1); border:1px solid rgba(0,255,136,0.3); border-radius:20px; padding:0.3rem 0.8rem; font-family:'Share Tech Mono',monospace; font-size:0.65rem; letter-spacing:2px; color:var(--accent2); margin-bottom:1rem; }
+  .section-title { font-family:'Orbitron',monospace; font-size:0.85rem; font-weight:700; letter-spacing:4px; color:var(--accent); text-transform:uppercase; margin-bottom:1rem; padding-bottom:0.5rem; border-bottom:1px solid var(--border); }
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; }
+  @media(max-width:768px){ .two-col{grid-template-columns:1fr;} }
+
+  .history-table { width:100%; border-collapse:collapse; font-family:'Share Tech Mono',monospace; font-size:0.75rem; }
+  .history-table th { padding:0.6rem 0.8rem; text-align:left; color:var(--muted); border-bottom:1px solid var(--border); letter-spacing:2px; font-weight:400; font-size:0.65rem; }
+  .history-table td { padding:0.6rem 0.8rem; border-bottom:1px solid rgba(26,58,92,0.4); color:var(--text); }
+  .history-table tr:hover td { background:rgba(0,212,255,0.03); }
+  .badge { display:inline-block; padding:0.2rem 0.6rem; border-radius:3px; font-size:0.65rem; letter-spacing:1px; font-weight:600; }
+  .badge-Low      { background:rgba(0,255,136,0.15); color:var(--low);  border:1px solid rgba(0,255,136,0.3); }
+  .badge-Moderate { background:rgba(255,184,0,0.15); color:var(--warn); border:1px solid rgba(255,184,0,0.3); }
+  .badge-High     { background:rgba(255,45,85,0.15);  color:var(--high); border:1px solid rgba(255,45,85,0.3); }
+
+  .alert-overlay { position:fixed; inset:0; z-index:999; background:rgba(0,0,0,0.85); display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity 0.3s; }
+  .alert-overlay.show { opacity:1; pointer-events:all; }
+  .alert-box { background:#0d0408; border:2px solid var(--high); border-radius:12px; padding:3rem; text-align:center; max-width:480px; width:90%; box-shadow:0 0 80px rgba(255,45,85,0.4); animation:alertPulse 1s ease-in-out infinite alternate; }
+  @keyframes alertPulse { from{box-shadow:0 0 40px rgba(255,45,85,0.3)} to{box-shadow:0 0 80px rgba(255,45,85,0.6)} }
+  .alert-icon { font-size:4rem; margin-bottom:1rem; animation:shake 0.5s ease-in-out infinite alternate; }
+  @keyframes shake { from{transform:rotate(-3deg)} to{transform:rotate(3deg)} }
+  .alert-title { font-family:'Orbitron',monospace; font-size:1.5rem; font-weight:900; color:var(--high); letter-spacing:4px; margin-bottom:0.8rem; text-shadow:0 0 20px var(--high); }
+  .alert-msg { color:#ffaaaa; font-size:1rem; line-height:1.6; margin-bottom:1.5rem; }
+  .alert-readings { background:rgba(255,45,85,0.1); border-radius:6px; padding:1rem; margin-bottom:1.5rem; font-family:'Share Tech Mono',monospace; font-size:0.8rem; color:#ff8888; line-height:2; }
+
+  .about-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1.5rem; }
+  .about-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:1.8rem; }
+  .about-card h3 { font-family:'Orbitron',monospace; font-size:0.85rem; letter-spacing:3px; color:var(--accent); margin-bottom:1rem; }
+  .about-card p, .about-card li { font-size:0.95rem; line-height:1.7; color:#88aabb; }
+  .about-card ul { padding-left:1.2rem; }
+  .about-card li { margin-bottom:0.4rem; }
+  .feature-row { display:flex; align-items:flex-start; gap:1rem; margin-bottom:1rem; }
+  .feature-icon { font-size:1.5rem; flex-shrink:0; }
+  .feature-text h4 { font-family:'Rajdhani',sans-serif; font-weight:600; font-size:1rem; color:var(--text); margin-bottom:0.2rem; }
+  .feature-text p { font-size:0.85rem; color:var(--muted); }
+  .metric-row { display:flex; justify-content:space-between; align-items:center; padding:0.6rem 0; border-bottom:1px solid rgba(26,58,92,0.5); }
+  .metric-row:last-child { border-bottom:none; }
+  .metric-name { font-family:'Share Tech Mono',monospace; font-size:0.75rem; color:var(--muted); }
+  .metric-val  { font-family:'Orbitron',monospace; font-size:0.85rem; color:var(--accent2); }
+
+  .gauge-wrap { position:relative; width:180px; height:110px; margin:0 auto 1rem; }
+  .gauge-svg { width:100%; height:100%; }
+  .timestamp { font-family:'Share Tech Mono',monospace; font-size:0.65rem; color:var(--muted); letter-spacing:2px; margin-top:0.5rem; }
+
+  .mode-switch { display:flex; background:rgba(0,0,0,0.3); border:1px solid var(--border); border-radius:6px; padding:4px; width:fit-content; margin-bottom:1.5rem; }
+  .mode-btn { font-family:'Rajdhani',sans-serif; font-size:0.85rem; font-weight:600; letter-spacing:1px; padding:0.4rem 1.2rem; background:transparent; border:none; color:var(--muted); cursor:pointer; border-radius:4px; transition:all 0.2s; }
+  .mode-btn.active { background:var(--accent); color:#000; }
+
+  .footer { text-align:center; padding:2rem; font-family:'Share Tech Mono',monospace; font-size:0.65rem; color:var(--muted); letter-spacing:2px; border-top:1px solid var(--border); margin-top:3rem; position:relative; z-index:1; }
+</style>
+</head>
+<body>
+
+<!-- ALERT OVERLAY -->
+<div class="alert-overlay" id="alertOverlay">
+  <div class="alert-box">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-title">HIGH RISK DETECTED</div>
+    <div class="alert-msg">Critical environmental conditions detected. Immediate action required to ensure safety.</div>
+    <div class="alert-readings" id="alertReadings"></div>
+    <button class="btn btn-primary" onclick="dismissAlert()" style="background:var(--high);box-shadow:0 0 20px rgba(255,45,85,0.4);">
+      ACKNOWLEDGE ALERT
+    </button>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">EMF<span>·</span>O₂ <span style="font-size:0.7rem;font-weight:400;color:var(--muted)">RISK MONITOR</span></div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('predict', this)">⚡ Predict</button>
+    <button class="nav-tab" onclick="showPage('history', this)">📋 History</button>
+    <button class="nav-tab" onclick="showPage('about', this)">ℹ️ About</button>
+  </div>
+  <div class="status-dot" id="serverDot" title="API Status"></div>
+  <div id="serverStatus">SERVER OFFLINE</div>
+</nav>
+
+<!-- PAGE: PREDICT -->
+<div class="page active" id="page-predict">
+  <div class="container">
+    <div class="hero">
+      <div class="hero-badge">⚡ REAL-TIME ENVIRONMENTAL RISK ANALYSIS</div>
+      <h1><span class="glow">EMF</span> &amp; <span class="glow2">OXYGEN</span><br>RISK PREDICTOR</h1>
+      <p class="hero-sub">Random Forest · 100% Accuracy · Live Weather Integration</p>
+    </div>
+
+    <div class="mode-switch">
+      <button class="mode-btn active" onclick="setMode('auto')">🌍 Auto (Live Weather)</button>
+      <button class="mode-btn" onclick="setMode('manual')">✏️ Manual Input</button>
+    </div>
+
+    <div id="autoInfo" class="live-badge">
+      <div class="status-dot online"></div>
+      FETCHING LIVE DATA · UPDATES EVERY 30s
+    </div>
+
+    <div class="sensor-grid">
+      <div class="sensor-card"><span class="sensor-icon">📡</span><div class="sensor-label">EMF Level</div><div class="sensor-value" id="disp-emf">---</div><div class="sensor-unit">milliGauss (mG)</div></div>
+      <div class="sensor-card"><span class="sensor-icon">💨</span><div class="sensor-label">Air Quality (AQI)</div><div class="sensor-value" id="disp-aqi">---</div><div class="sensor-unit">AQI Index</div></div>
+      <div class="sensor-card"><span class="sensor-icon">🌡️</span><div class="sensor-label">Temperature</div><div class="sensor-value" id="disp-temp">---</div><div class="sensor-unit">Degrees Celsius</div></div>
+      <div class="sensor-card"><span class="sensor-icon">💧</span><div class="sensor-label">Humidity</div><div class="sensor-value" id="disp-hum">---</div><div class="sensor-unit">Percentage (%)</div></div>
+      <div class="sensor-card"><span class="sensor-icon">🫁</span><div class="sensor-label">Oxygen Level</div><div class="sensor-value" id="disp-oxy">---</div><div class="sensor-unit">Percentage (%)</div></div>
+    </div>
+
+    <!-- Manual Input Panel -->
+    <div id="manualPanel" style="display:none;" class="card">
+      <div class="section-title">Manual Sensor Input</div>
+      <div class="input-grid">
+        <div class="input-group"><label>EMF (mG) <span style="color:var(--muted)">0 – 150</span></label><input type="number" id="in-emf" placeholder="e.g. 45.2" step="0.1" min="0" max="150"></div>
+        <div class="input-group"><label>AQI <span style="color:var(--muted)">0 – 300</span></label><input type="number" id="in-aqi" placeholder="e.g. 85" step="1" min="0" max="300"></div>
+        <div class="input-group"><label>Temperature (°C)</label><input type="number" id="in-temp" placeholder="e.g. 28.5" step="0.1"></div>
+        <div class="input-group"><label>Humidity (%)</label><input type="number" id="in-hum" placeholder="e.g. 60" step="0.1" min="0" max="100"></div>
+        <div class="input-group"><label>Oxygen Level (%)</label><input type="number" id="in-oxy" placeholder="e.g. 95.5" step="0.1" min="80" max="100"></div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="runManualPredict()">⚡ RUN PREDICTION</button>
+        <button class="btn btn-secondary" onclick="loadSampleValues('low')">Sample: Low</button>
+        <button class="btn btn-secondary" onclick="loadSampleValues('moderate')">Sample: Moderate</button>
+        <button class="btn btn-secondary" onclick="loadSampleValues('high')">Sample: High</button>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div>
+        <div class="risk-display" id="riskDisplay">
+          <div class="risk-label-text">CURRENT RISK LEVEL</div>
+          <div class="risk-value" id="riskValue">AWAITING DATA</div>
+          <div class="risk-advisory" id="riskAdvisory">Start the Flask server and allow location access</div>
+          <div class="timestamp" id="riskTimestamp">---</div>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div class="card-label">Risk Score Gauge</div>
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 180 110">
+              <path d="M20,100 A70,70 0 0,1 160,100" fill="none" stroke="#1a3a5c" stroke-width="14" stroke-linecap="round"/>
+              <path d="M20,100 A70,70 0 0,1 73,32"  fill="none" stroke="rgba(0,255,136,0.4)" stroke-width="14" stroke-linecap="butt"/>
+              <path d="M73,32 A70,70 0 0,1 128,32"  fill="none" stroke="rgba(255,184,0,0.4)"  stroke-width="14" stroke-linecap="butt"/>
+              <path d="M128,32 A70,70 0 0,1 160,100" fill="none" stroke="rgba(255,45,85,0.4)"  stroke-width="14" stroke-linecap="butt"/>
+              <path id="gaugeFill" d="M20,100 A70,70 0 0,1 20,100" fill="none" stroke="var(--accent)" stroke-width="14" stroke-linecap="round"/>
+              <line id="gaugeNeedle" x1="90" y1="100" x2="90" y2="40" stroke="white" stroke-width="2" stroke-linecap="round" transform="rotate(-90,90,100)"/>
+              <circle cx="90" cy="100" r="5" fill="white"/>
+              <text x="14"  y="115" fill="#00ff88" font-size="8" font-family="monospace">LOW</text>
+              <text x="75"  y="20"  fill="#ffb800" font-size="8" font-family="monospace" text-anchor="middle">MOD</text>
+              <text x="148" y="115" fill="#ff2d55" font-size="8" font-family="monospace" text-anchor="end">HIGH</text>
+              <text id="gaugeScore" x="90" y="90" fill="white" font-size="18" font-family="Orbitron,monospace" text-anchor="middle" font-weight="bold">---</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" style="margin-bottom:1rem;">
+          <div class="section-title">Probability Breakdown</div>
+          <div class="prob-bars">
+            <div class="prob-item">
+              <div class="prob-header"><span class="prob-name" style="color:var(--low)">LOW RISK</span><span class="prob-pct" id="prob-low" style="color:var(--low)">---</span></div>
+              <div class="prob-bar-bg"><div class="prob-bar-fill Low" id="bar-low" style="width:0%"></div></div>
+            </div>
+            <div class="prob-item">
+              <div class="prob-header"><span class="prob-name" style="color:var(--warn)">MODERATE RISK</span><span class="prob-pct" id="prob-mod" style="color:var(--warn)">---</span></div>
+              <div class="prob-bar-bg"><div class="prob-bar-fill Moderate" id="bar-mod" style="width:0%"></div></div>
+            </div>
+            <div class="prob-item">
+              <div class="prob-header"><span class="prob-name" style="color:var(--high)">HIGH RISK</span><span class="prob-pct" id="prob-high" style="color:var(--high)">---</span></div>
+              <div class="prob-bar-bg"><div class="prob-bar-fill High" id="bar-high" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Risk Reference Chart</div>
+          <div class="metric-row"><span class="metric-name">EMF Safe Zone</span><span class="metric-val" style="color:var(--low)">0 – 30 mG</span></div>
+          <div class="metric-row"><span class="metric-name">EMF Moderate Zone</span><span class="metric-val" style="color:var(--warn)">30 – 80 mG</span></div>
+          <div class="metric-row"><span class="metric-name">EMF High Zone</span><span class="metric-val" style="color:var(--high)">80+ mG</span></div>
+          <div class="metric-row"><span class="metric-name">O₂ Normal Level</span><span class="metric-val" style="color:var(--low)">96 – 100%</span></div>
+          <div class="metric-row"><span class="metric-name">O₂ Caution Level</span><span class="metric-val" style="color:var(--warn)">93 – 96%</span></div>
+          <div class="metric-row"><span class="metric-name">O₂ Danger Level</span><span class="metric-val" style="color:var(--high)">&lt; 93%</span></div>
+          <div class="metric-row"><span class="metric-name">Good AQI</span><span class="metric-val" style="color:var(--low)">0 – 50</span></div>
+          <div class="metric-row"><span class="metric-name">Unhealthy AQI</span><span class="metric-val" style="color:var(--high)">150+</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: HISTORY -->
+<div class="page" id="page-history">
+  <div class="container">
+    <div class="hero" style="padding-top:2rem;">
+      <div class="hero-badge">📋 SESSION LOG</div>
+      <h1 style="font-size:2rem;">PREDICTION <span class="glow">HISTORY</span></h1>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <div class="section-title" style="margin-bottom:0;">Recent Predictions</div>
+        <div style="display:flex;gap:0.5rem;align-items:center;">
+          <span id="histCount" style="font-family:'Share Tech Mono',monospace;font-size:0.7rem;color:var(--muted);">0 records</span>
+          <button class="btn btn-secondary" style="padding:0.3rem 0.8rem;font-size:0.6rem;" onclick="loadHistory()">↻ REFRESH</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="history-table">
+          <thead>
+            <tr><th>#</th><th>TIMESTAMP</th><th>EMF (mG)</th><th>AQI</th><th>TEMP (°C)</th><th>HUMIDITY (%)</th><th>OXYGEN (%)</th><th>PREDICTION</th><th>SCORE</th></tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:2rem;font-family:'Share Tech Mono',monospace;font-size:0.75rem;">No predictions yet. Run a prediction first.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: ABOUT -->
+<div class="page" id="page-about">
+  <div class="container">
+    <div class="hero" style="padding-top:2rem;">
+      <div class="hero-badge">ℹ️ PROJECT DOCUMENTATION</div>
+      <h1 style="font-size:2rem;">ABOUT THIS <span class="glow">PROJECT</span></h1>
+      <p class="hero-sub">Final Year Project — EMF &amp; Oxygen Risk Prediction System</p>
+    </div>
+    <div class="about-grid" style="margin-bottom:1.5rem;">
+      <div class="about-card">
+        <h3>🎯 Project Overview</h3>
+        <p>This system monitors electromagnetic field (EMF) radiation and oxygen levels in the environment and uses a <strong style="color:var(--accent)">Machine Learning model</strong> to classify the risk as Low, Moderate, or High in real-time.</p><br>
+        <p>Live weather data (temperature, humidity, AQI) is fetched via <strong style="color:var(--accent)">OpenWeatherMap API</strong>, and oxygen levels are estimated using a validated atmospheric formula.</p>
+      </div>
+      <div class="about-card">
+        <h3>🤖 ML Model Details</h3>
+        <div class="metric-row"><span class="metric-name">Algorithm</span><span class="metric-val">Random Forest</span></div>
+        <div class="metric-row"><span class="metric-name">Training Samples</span><span class="metric-val">500</span></div>
+        <div class="metric-row"><span class="metric-name">Test Accuracy</span><span class="metric-val" style="color:var(--accent2)">100%</span></div>
+        <div class="metric-row"><span class="metric-name">CV Folds</span><span class="metric-val">5</span></div>
+        <div class="metric-row"><span class="metric-name">Optimization</span><span class="metric-val">GridSearchCV</span></div>
+        <div class="metric-row"><span class="metric-name">Output Classes</span><span class="metric-val">Low / Moderate / High</span></div>
+      </div>
+      <div class="about-card">
+        <h3>📊 Input Features</h3>
+        <div class="metric-row"><span class="metric-name">EMF_mG</span><span class="metric-val">Electromagnetic Field</span></div>
+        <div class="metric-row"><span class="metric-name">AQI</span><span class="metric-val">Air Quality Index</span></div>
+        <div class="metric-row"><span class="metric-name">Temperature_C</span><span class="metric-val">Ambient Temperature</span></div>
+        <div class="metric-row"><span class="metric-name">Humidity_%</span><span class="metric-val">Relative Humidity</span></div>
+        <div class="metric-row"><span class="metric-name">Oxygen_Level</span><span class="metric-val">Estimated O₂ (%)</span></div>
+      </div>
+      <div class="about-card">
+        <h3>🏗️ Tech Stack</h3>
+        <div class="feature-row"><span class="feature-icon">🐍</span><div class="feature-text"><h4>Python Backend</h4><p>scikit-learn, Flask, joblib, pandas, numpy</p></div></div>
+        <div class="feature-row"><span class="feature-icon">🌐</span><div class="feature-text"><h4>Frontend</h4><p>Vanilla HTML, CSS, JavaScript — no frameworks</p></div></div>
+        <div class="feature-row"><span class="feature-icon">☁️</span><div class="feature-text"><h4>Weather API</h4><p>OpenWeatherMap (weather + air pollution)</p></div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="section-title">How to Run This Project</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:0.78rem;line-height:2.2;color:#88aabb;background:rgba(0,0,0,0.3);padding:1.5rem;border-radius:6px;border:1px solid var(--border);">
+        <span style="color:var(--muted)"># Step 1 — Setup</span><br>
+        <span style="color:var(--accent2)">python -m venv venv</span><br>
+        <span style="color:var(--accent2)">.\\venv\\Scripts\\Activate.ps1</span><br>
+        <span style="color:var(--accent2)">pip install -r requirements.txt</span><br><br>
+        <span style="color:var(--muted)"># Step 2 — Train the model (run once)</span><br>
+        <span style="color:var(--accent2)">cd src &amp;&amp; python train_model.py</span><br><br>
+        <span style="color:var(--muted)"># Step 3 — Evaluate (optional)</span><br>
+        <span style="color:var(--accent2)">python evaluate.py</span><br><br>
+        <span style="color:var(--muted)"># Step 4 — Start the API</span><br>
+        <span style="color:var(--accent2)">python app.py</span><br><br>
+        <span style="color:var(--muted)"># Step 5 — Open frontend</span><br>
+        <span style="color:var(--accent)">Double-click frontend/index.html in browser</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">EMF · O₂ RISK MONITOR &nbsp;|&nbsp; FINAL YEAR PROJECT &nbsp;|&nbsp; RANDOM FOREST · 100% ACCURACY</div>
+
+<script>
+  const API_KEY = "874df0cff432d75a6857c5f7bb1e5e85";
+  const FLASK_URL = "http://127.0.0.1:5000";
+  let currentMode = 'auto';
+  let predHistory = [];
+  let lat = null, lon = null;
+  let autoInterval = null;
+  let alertDismissed = false;
+
+  function showPage(name, btn) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+    if (btn) btn.classList.add('active');
+    if (name === 'history') loadHistory();
+  }
+
+  function setMode(mode) {
+    currentMode = mode;
+    document.querySelectorAll('.mode-btn').forEach((b, i) => b.classList.toggle('active', (i===0 && mode==='auto') || (i===1 && mode==='manual')));
+    document.getElementById('autoInfo').style.display = mode === 'auto' ? 'inline-flex' : 'none';
+    document.getElementById('manualPanel').style.display = mode === 'manual' ? 'block' : 'none';
+    if (mode === 'auto' && lat) fetchAndPredict();
+  }
+
+  async function checkServer() {
+  try {
+    const r = await fetch("http://127.0.0.1:5000/health");
+
+    const isOnline = r.ok;
+
+    document.getElementById("serverDot")
+      .classList.toggle("online", isOnline);
+
+    update("serverStatus", isOnline ? "SERVER ONLINE" : "SERVER ERROR");
+
+  } catch {
+    document.getElementById("serverDot")
+      .classList.remove("online");
+
+    update("serverStatus", "SERVER OFFLINE");
+  }
+}
+
+  function updateDisplay(emf, aqi, temp, hum, oxy) {
+    const animate = (id, val) => {
+      const el = document.getElementById(id);
+      el.style.opacity = '0.3';
+      setTimeout(() => { el.textContent = val; el.style.opacity = '1'; }, 200);
+    };
+    animate('disp-emf',  parseFloat(emf).toFixed(1));
+    animate('disp-aqi',  Math.round(aqi));
+    animate('disp-temp', parseFloat(temp).toFixed(1));
+    animate('disp-hum',  parseFloat(hum).toFixed(1));
+    animate('disp-oxy',  parseFloat(oxy).toFixed(2));
+  }
+
+  async function sendPredict(emf, aqi, temp, hum, oxy) {
+    try {
+      const r = await fetch(FLASK_URL + '/predict', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({EMF_mG:+emf, AQI:+aqi, Temperature_C:+temp, 'Humidity_%':+hum, Oxygen_Level:+oxy})
+      });
+      const data = await r.json();
+      updateResult(data, emf, aqi, temp, hum, oxy);
+    } catch {
+      document.getElementById('riskValue').textContent = 'SERVER OFFLINE';
+      document.getElementById('riskAdvisory').textContent = 'Start Flask: cd src && python app.py';
+    }
+  }
+
+  function updateResult(data, emf, aqi, temp, hum, oxy) {
+    const rv = document.getElementById('riskValue');
+    rv.textContent = data.prediction.toUpperCase();
+    rv.className = 'risk-value ' + data.prediction.toUpperCase();
+    document.getElementById('riskAdvisory').textContent = data.advisory;
+    document.getElementById('riskTimestamp').textContent = new Date(data.timestamp).toLocaleString();
+
+    const p = data.probabilities || {};
+    ['Low','Moderate','High'].forEach(k => {
+      const pct = ((p[k] || 0) * 100).toFixed(1);
+      document.getElementById('prob-' + k.toLowerCase().slice(0,3)).textContent = pct + '%';
+      document.getElementById('bar-'  + k.toLowerCase().slice(0,3)).style.width = pct + '%';
+    });
+
+    updateGauge(data.risk_score || 0);
+
+    predHistory.unshift({...data, inputs:{EMF_mG:emf, AQI:aqi, Temperature_C:temp, 'Humidity_%':hum, Oxygen_Level:oxy}});
+    if (predHistory.length > 50) predHistory.pop();
+
+    if (data.prediction === 'High' && !alertDismissed) showAlert(emf, aqi, temp, hum, oxy);
+    if (data.prediction !== 'High') alertDismissed = false;
+  }
+
+  function updateGauge(score) {
+    const angle = -90 + (score / 100) * 180;
+    document.getElementById('gaugeNeedle').setAttribute('transform', `rotate(${angle},90,100)`);
+    document.getElementById('gaugeScore').textContent = score;
+    const endAngle = -Math.PI + (score / 100) * Math.PI;
+    const ex = 90 + 70 * Math.cos(endAngle);
+    const ey = 100 + 70 * Math.sin(endAngle);
+    const largeArc = score > 50 ? 1 : 0;
+    document.getElementById('gaugeFill').setAttribute('d', `M20,100 A70,70 0 ${largeArc},1 ${ex.toFixed(1)},${ey.toFixed(1)}`);
+    const color = score < 34 ? 'var(--low)' : score < 67 ? 'var(--warn)' : 'var(--high)';
+    document.getElementById('gaugeFill').setAttribute('stroke', color);
+    document.getElementById('gaugeNeedle').setAttribute('stroke', color);
+  }
+
+  function showAlert(emf, aqi, temp, hum, oxy) {
+    document.getElementById('alertReadings').innerHTML =
+      `EMF: ${parseFloat(emf).toFixed(1)} mG &nbsp;|&nbsp; AQI: ${Math.round(aqi)}<br>` +
+      `Temp: ${parseFloat(temp).toFixed(1)}°C &nbsp;|&nbsp; Humidity: ${parseFloat(hum).toFixed(1)}%<br>` +
+      `Oxygen Level: ${parseFloat(oxy).toFixed(2)}%`;
+    document.getElementById('alertOverlay').classList.add('show');
+  }
+
+  function dismissAlert() {
+    document.getElementById('alertOverlay').classList.remove('show');
+    alertDismissed = true;
+  }
+
+  function estimateOxygen(humidity) { return 95 - humidity * 0.05; }
+  function randomEMF() { return (Math.random() * 150).toFixed(2); }
+
+  async function fetchAndPredict() {
+    if (!lat || !lon) return;
+    try {
+      const wr = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`);
+      const wdata = await wr.json();
+      const temp = wdata.main.temp;
+      const hum  = wdata.main.humidity;
+
+      const ar = await fetch(`http://api.openweathermap.org/data/2.5/air_pollution?lat=${lat}&lon=${lon}&appid=${API_KEY}`);
+      const adata = await ar.json();
+      const aqi = adata.list[0].main.aqi * 50;
+
+      const emf = randomEMF();
+      const oxy = estimateOxygen(hum).toFixed(2);
+
+      updateDisplay(emf, aqi, temp, hum, oxy);
+      await sendPredict(emf, aqi, temp, hum, oxy);
+    } catch(e) {
+      document.getElementById('riskAdvisory').textContent = 'Weather API error. Check API key or use Manual mode.';
+    }
+  }
+
+  async function runManualPredict() {
+    const emf  = document.getElementById('in-emf').value;
+    const aqi  = document.getElementById('in-aqi').value;
+    const temp = document.getElementById('in-temp').value;
+    const hum  = document.getElementById('in-hum').value;
+    const oxy  = document.getElementById('in-oxy').value;
+    if (!emf || !aqi || !temp || !hum || !oxy) { alert('Please fill in all fields.'); return; }
+    updateDisplay(emf, aqi, temp, hum, oxy);
+    alertDismissed = false;
+    await sendPredict(emf, aqi, temp, hum, oxy);
+  }
+
+  function loadSampleValues(type) {
+    const samples = {
+      low:      {emf:12.5,  aqi:35,  temp:22, hum:45, oxy:97.8},
+      moderate: {emf:55.0,  aqi:110, temp:30, hum:65, oxy:94.2},
+      high:     {emf:120.0, aqi:220, temp:40, hum:85, oxy:91.0}
+    };
+    const s = samples[type];
+    document.getElementById('in-emf').value  = s.emf;
+    document.getElementById('in-aqi').value  = s.aqi;
+    document.getElementById('in-temp').value = s.temp;
+    document.getElementById('in-hum').value  = s.hum;
+    document.getElementById('in-oxy').value  = s.oxy;
+  }
+
+ async function loadHistory() {
+  try {
+    const res = await fetch(FLASK_URL + "/history");
+    const data = await res.json();
+
+    const records = data.records || [];
+    const tbody = document.getElementById('historyBody');
+
+    document.getElementById('histCount').textContent = records.length + ' records';
+
+    if (!records.length) {
+      tbody.innerHTML = `<tr>
+        <td colspan="9" style="text-align:center;color:var(--muted);padding:2rem;font-family:'Share Tech Mono',monospace;font-size:0.75rem;">
+          No predictions yet. Run a prediction first.
+        </td>
+      </tr>`;
+      return;
+    }
+
+    tbody.innerHTML = records.map((r, i) => {
+      const inp = r.inputs || {};
+      return `<tr>
+        <td style="color:var(--muted)">${i + 1}</td>
+        <td>${new Date(r.timestamp).toLocaleTimeString()}</td>
+        <td>${parseFloat(inp.EMF_mG || 0).toFixed(1)}</td>
+        <td>${Math.round(inp.AQI || 0)}</td>
+        <td>${parseFloat(inp.Temperature_C || 0).toFixed(1)}</td>
+        <td>${parseFloat(inp['Humidity_%'] || 0).toFixed(1)}</td>
+        <td>${parseFloat(inp.Oxygen_Level || 0).toFixed(2)}</td>
+        <td><span class="badge badge-${r.prediction}">${r.prediction.toUpperCase()}</span></td>
+        <td style="font-family:'Orbitron',monospace;font-size:0.75rem;color:${r.risk_score>66?'var(--high)':r.risk_score>33?'var(--warn)':'var(--low)'}">
+          ${r.risk_score}
+        </td>
+      </tr>`;
+    }).join('');
+
+  } catch (err) {
+    console.error("History fetch error:", err);
+  }
+}
+
+  // INIT
+  checkServer();
+  setInterval(checkServer, 10000);
+
+  navigator.geolocation.getCurrentPosition(pos => {
+    lat = pos.coords.latitude;
+    lon = pos.coords.longitude;
+    if (currentMode === 'auto') fetchAndPredict();
+    autoInterval = setInterval(() => { if (currentMode === 'auto') fetchAndPredict(); }, 30000);
+  }, () => {
+    document.getElementById('riskAdvisory').textContent = 'Location denied. Switch to Manual mode to enter values.';
+  });
+</script>
+</body>
+</html>

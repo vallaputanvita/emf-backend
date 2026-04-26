@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<h2>Analytics</h2>
+<canvas id="chart"></canvas>
+
+<script>
+fetch("/history")
+.then(res => res.json())
+.then(data => {
+
+    new Chart(document.getElementById("chart"), {
+        type: "line",
+        data: {
+            labels: data.map((_,i)=>i+1),
+            datasets: [{
+                label: "AQI",
+                data: data.map(d=>d.aqi)
+            }]
+        }
+    });
+
+});
+</script>
+
+</body>
+</html>

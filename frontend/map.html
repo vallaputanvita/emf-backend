@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+</head>
+
+<body>
+
+<div id="map" style="height:500px"></div>
+
+<script>
+navigator.geolocation.getCurrentPosition(pos=>{
+    const map = L.map('map').setView([pos.coords.latitude,pos.coords.longitude],12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    L.marker([pos.coords.latitude,pos.coords.longitude]).addTo(map);
+});
+</script>
+
+</body>
+</html>
+
+

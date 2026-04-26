@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Prediction</title>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="container">
+<div class="header">🚀 Prediction Result</div>
+
+<div class="card">
+
+<div class="row">
+<span>📍 <span id="location"></span></span>
+<span id="prediction" class="badge">--</span>
+</div>
+
+<div class="gauge"></div>
+
+<div class="row"><span>AQI</span><span id="aqi"></span></div>
+<div class="row"><span>Temp</span><span id="temp"></span></div>
+<div class="row"><span>Humidity</span><span id="hum"></span></div>
+
+<p id="suggestion"></p>
+
+</div>
+</div>
+
+<script>
+window.onload = async () => {
+
+const aqi = parseFloat(localStorage.getItem("aqi"));
+const temp = parseFloat(localStorage.getItem("temp"));
+const hum = parseFloat(localStorage.getItem("hum"));
+const location = localStorage.getItem("location");
+
+// UI update
+document.getElementById("aqi").innerText = aqi;
+document.getElementById("temp").innerText = temp;
+document.getElementById("hum").innerText = hum;
+document.getElementById("location").innerText = location;
+
+try {
+    const res = await fetch("http://127.0.0.1:5000/predict", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            EMF_mG: 2,
+            AQI: aqi,
+            Temperature_C: temp,
+            "Humidity_%": hum,
+            Oxygen_Level: 21
+        })
+    });
+
+    const d = await res.json();
+    console.log("Prediction:", d);
+
+    document.getElementById("prediction").innerText = d.prediction;
+    document.getElementById("suggestion").innerText = d.advisory;
+
+} catch (err) {
+    console.error("Error:", err);
+}
+};
+</script>
+
+</body>
+</html>

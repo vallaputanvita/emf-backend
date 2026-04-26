@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.pyc
+models/label_encoder.joblib models/rf_model.joblib models/scaler.joblib
+models/confusion_matrix.png models/feature_importance.png
+.env
